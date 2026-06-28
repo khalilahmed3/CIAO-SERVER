@@ -460,136 +460,61 @@
   }
 
   function copyHistory() {
-  // Build bilingual output with ONLY the specific elements requested, in chronological order
-  // Steps considered: 1, 2, 3, 4, 5, 6
-  const include = new Set(['step1', 'step2', 'step3', 'step4', 'step5', 'step6']);
-  const trail = (clickTrail || []).filter(ev => include.has(ev.fromStepId));
+    const linesIt = [];
+    const linesEn = [];
+    // Create a combined trail including the final step which might not have an action
+    const fullTrail = [...clickTrail];
+    const lastTrailEvent = clickTrail.length > 0 ? clickTrail[clickTrail.length - 1] : null;
+    const isFinalStep = !lastTrailEvent || lastTrailEvent.toStepId === currentStepId;
+    if (isFinalStep && currentStepId && !['langSelect', 'intro'].includes(currentStepId)) {
+        fullTrail.push({ fromStepId: currentStepId, action: { it: '', en: '' } });
+    }
 
-  // Helper to get YES/NO for steps 1 and 4
-  const normalizeYN = (sid, itLabel, enLabel) => {
-    if (sid !== 'step1' && sid !== 'step4') return { it: '', en: '' };
-    const itUp = (itLabel || '').toUpperCase();
-    const enUp = (enLabel || '').toUpperCase();
-    if (itUp.includes('SÌ') || itUp === 'SI' || enUp === 'YES') return { it: 'SÌ', en: 'YES' };
-    if (itUp.includes('NO') || enUp === 'NO') return { it: 'NO', en: 'NO' };
-    return { it: '—', en: '—' };
-  };
-
-  // Build IT lines
-  const linesIt = [];
-  let idx = 1;
-  for (const ev of trail) {
-    if (ev.fromStepId === 'step1') {
-      const yn = normalizeYN('step1', ev.action && ev.action.it, ev.action && ev.action.en);
-      linesIt.push('');
-      linesIt.push(`- ${String(idx).padStart(2,'0')}) verifica i server global-iss / global-util sono pingabili da Personality Server?`);
-      linesIt.push(`=> Risposte: ${yn.it}`);
-      idx++; continue;
+    // Iterate through the user's path and generate specific lines
+    for (const ev of fullTrail) {
+      switch (ev.fromStepId) {
+        case 'step1': {
+          const isYes = (ev.action.it || '').toUpperCase().includes('SÌ');
+          if (isYes) {
+            linesIt.push('Abbiamo verificato che i server global-iss / global-util sono pingabili.');
+            linesEn.push('We verified that the servers global-iss / global-util are pingable.');
+          } else {
+            linesIt.push('Abbiamo verificato che i server global-iss / global-util non sono pingabili.');
+            linesEn.push('We verified that the global-iss / global-util servers are not pingable.');
+          }
+          break;
+        }
+        case 'step2':
+          linesIt.push('Problema non risolto.');
+          linesEn.push('Issue not resolved.');
+          break;
+        case 'step3':
+          linesIt.push('Abbiamo spento e scollegato il cavo della “Dell EMC”.');
+          linesEn.push('We powered off and unplugged the “Dell EMC” cable.');
+          break;
+        case 'step5':
+          linesIt.push('Problema risolto.');
+          linesEn.push('Issue resolved.');
+          break;
+        case 'step6':
+          linesIt.push('Problema non risolto.');
+          linesEn.push('Issue not resolved.');
+          break;
+        // Steps 'intro' and 'step4' are intentionally ignored as per request
+      }
     }
-    if (ev.fromStepId === 'step2') {
-      linesIt.push('');
-      linesIt.push(`- ${String(idx).padStart(2,'0')}) Aprire un ticket e assegnarlo a SSS North America - POS Triage - 3rd Level Support`);
-      linesIt.push('');
-      linesIt.push('Categoria: RETAIL > APPLICATION > CIAO OPTICAL > SW > SERVER CONNECTION');
-      linesIt.push('Categoria: RETAIL > APPLICATION > CIAO SUN > SW > SERVER CONNECTION');
-      idx++; continue;
-    }
-    if (ev.fromStepId === 'step3') {
-      linesIt.push('');
-      linesIt.push(`- ${String(idx).padStart(2,'0')}) Individuazione della virtual Machine – Dell EMC`);
-      idx++; continue;
-    }
-    if (ev.fromStepId === 'step4') {
-      const yn = normalizeYN('step4', ev.action && ev.action.it, ev.action && ev.action.en);
-      linesIt.push('');
-      linesIt.push(`- ${String(idx).padStart(2,'0')}) Power cycle server Dell EMC`);
-      linesIt.push('\t* Chiedere allo store di spegnere il server Dell EMC');
-      linesIt.push('\t* Staccare il cavo di alimentazione per circa 10 secondi');
-      linesIt.push('\t* Per verificarne l’esito, attendere almeno 15–20 minuti');
-      linesIt.push('Problema risolto?');
-      linesIt.push(`=> Risposte: ${yn.it}`);
-      idx++; continue;
-    }
-    if (ev.fromStepId === 'step5') {
-      linesIt.push('');
-      linesIt.push(`- ${String(idx).padStart(2,'0')}) Ticket – Risolto`);
-      linesIt.push('');
-      linesIt.push('Categoria: RETAIL > APPLICATION > CIAO OPTICAL > SW > SERVER CONNECTION');
-      linesIt.push('Categoria: RETAIL > APPLICATION > CIAO SUN > SW > SERVER CONNECTION');
-      idx++; continue;
-    }
-    if (ev.fromStepId === 'step6') {
-      linesIt.push('');
-      linesIt.push(`- ${String(idx).padStart(2,'0')}) Escalation: Aprire un ticket e assegnarlo al Local IT`);
-      linesIt.push('');
-      linesIt.push('Categoria: RETAIL > APPLICATION > CIAO SUN > SW > SERVER CONNECTION');
-      idx++; continue;
-    }
-  }
-
-  // Build EN lines
-  const linesEn = [];
-  idx = 1;
-  for (const ev of trail) {
-    if (ev.fromStepId === 'step1') {
-      const yn = normalizeYN('step1', ev.action && ev.action.it, ev.action && ev.action.en);
-      linesEn.push('');
-      linesEn.push(`- ${String(idx).padStart(2,'0')}) Are the Global ISS server and the Global Utile server pingable from Personality Server?`);
-      linesEn.push(`=> Answers: ${yn.en}`);
-      idx++; continue;
-    }
-    if (ev.fromStepId === 'step2') {
-      linesEn.push('');
-      linesEn.push(`- ${String(idx).padStart(2,'0')}) Open a ticket and assign it to SSS North America - POS Triage - 3rd Level Support`);
-      linesEn.push('');
-      linesEn.push('Category: RETAIL > APPLICATION > CIAO OPTICAL > SW > SERVER CONNECTION');
-      linesEn.push('Category: RETAIL > APPLICATION > CIAO SUN > SW > SERVER CONNECTION');
-      idx++; continue;
-    }
-    if (ev.fromStepId === 'step3') {
-      linesEn.push('');
-      linesEn.push(`- ${String(idx).padStart(2,'0')}) VM identification – Dell EMC`);
-      idx++; continue;
-    }
-    if (ev.fromStepId === 'step4') {
-      const yn = normalizeYN('step4', ev.action && ev.action.it, ev.action && ev.action.en);
-      linesEn.push('');
-      linesEn.push(`- ${String(idx).padStart(2,'0')}) Dell EMC server power cycle`);
-      linesEn.push('\t* Ask the store to turn off the Dell EMC server');
-      linesEn.push('\t* Unplug the power cable for about 10 seconds');
-      linesEn.push('\t* To verify the outcome, wait at least 15–20 minutes');
-      linesEn.push('Issue resolved?');
-      linesEn.push(`=> Answers: ${yn.en}`);
-      idx++; continue;
-    }
-    if (ev.fromStepId === 'step5') {
-      linesEn.push('');
-      linesEn.push(`- ${String(idx).padStart(2,'0')}) Ticket – Resolved`);
-      linesEn.push('');
-      linesEn.push('Category: RETAIL > APPLICATION > CIAO OPTICAL > SW > SERVER CONNECTION');
-      linesEn.push('Category: RETAIL > APPLICATION > CIAO SUN > SW > SERVER CONNECTION');
-      idx++; continue;
-    }
-    if (ev.fromStepId === 'step6') {
-      linesEn.push('');
-      linesEn.push(`- ${String(idx).padStart(2,'0')}) Escalation: Open a ticket and assign it to Local IT`);
-      linesEn.push('');
-      linesEn.push('Category: RETAIL > APPLICATION > CIAO SUN > SW > SERVER CONNECTION');
-      idx++; continue;
-    }
-  }
 
   const headerIt = 'Lo store ha segnalato che CIAO non si apre (errore di connessione al server). Di seguito i passaggi eseguiti e le verifiche effettuate:';
   const headerEn = 'The store reported that CIAO does not open (server connection error). Below are the steps performed and checks carried out:';
 
   const text = [
     headerIt,
-    ...linesIt,
+    ...linesIt.map(line => `- ${line}`),
     '',
     '---------------------------------------',
     '',
     headerEn,
-    ...linesEn
+    ...linesEn.map(line => `- ${line}`)
   ].join('\n');
 
   if (navigator.clipboard && navigator.clipboard.writeText) {
